@@ -157,6 +157,7 @@
                 await loadWeatherData();
             } catch (error) {
                 showError(`Error: ${error.message}`);
+                console.error('Weather API Error:', error);
             }
         }
 
@@ -173,7 +174,6 @@
         }
 
         async function geocodeCity(city) {
-            // Use OpenStreetMap Nominatim API for real geocoding
             const params = new URLSearchParams({
                 q: city,
                 format: 'json',
@@ -181,7 +181,10 @@
                 addressdetails: 0
             });
 
-            const response = await fetch(`${NOMINATIM_BASE_URL}?${params}`);
+            const response = await fetch(`${NOMINATIM_BASE_URL}?${params}`, {
+                mode: 'cors',
+                credentials: 'omit'
+            });
 
             if (!response.ok) {
                 throw new Error(`Geocoding failed: ${response.statusText}`);
@@ -193,7 +196,6 @@
                 throw new Error(`No results found for "${city}". Try a different name.`);
             }
 
-            // Extract latitude and longitude from the first result
             const lat = parseFloat(data[0].lat);
             const lon = parseFloat(data[0].lon);
 
@@ -221,12 +223,26 @@
                 timezone: 'auto'
             });
 
-            const response = await fetch(`${API_BASE_URL}?${params}`);
+            const response = await fetch(`${API_BASE_URL}?${params}`, {
+                mode: 'cors',
+                credentials: 'omit'
+            });
+
+            console.log('Weather API Response:', response.status, response.statusText);
+
             if (!response.ok) {
-                throw new Error(`Weather API error: ${response.statusText}`);
+                const errorText = await response.text();
+                console.error('Weather API Error Body:', errorText);
+                throw new Error(`Weather API error (${response.status}): ${errorText}`);
             }
 
             const data = await response.json();
+
+            // Debug logging
+            console.log('Current Weather:', data.current_weather);
+            console.log('Hourly data length:', data.hourly ? data.hourly.time.length : 0);
+            console.log('Daily data length:', data.daily ? data.daily.time.length : 0);
+
             displayCurrentWeather(data.current_weather);
             displayHourlyForecast(data.hourly);
             displayDailyForecast(data.daily);
@@ -239,7 +255,6 @@
             const description = getWeatherDescription(weather.weathercode);
             const wind = `${Math.round(weather.windspeed)} km/h`;
             const visibility = `${Math.round(weather.visibility)} km`;
-            const isDay = weather.is_day === 1;
 
             container.innerHTML = `
                 <div class="weather-icon">${icon}</div>
@@ -259,22 +274,24 @@
                         <div class="detail-label">Condition</div>
                         <div class="detail-value">${description}</div>
                     </div>
-                    <div class="detail-item">
-                        <div class="detail-label">Time</div>
-                        <div class="detail-value">${new Date().toLocaleTimeString()}</div>
-                    </div>
                 </div>
             `;
         }
 
         function displayHourlyForecast(hourly) {
             const container = document.getElementById('hourlyForecast');
+
+            if (!hourly || !hourly.time) {
+                container.innerHTML = '<div class="error">No hourly forecast data available.</div>';
+                return;
+            }
+
             const hours = [];
             const now = new Date();
             const todayIndex = hourly.time.findIndex(t => new Date(t).toDateString() === now.toDateString());
 
             if (todayIndex === -1) {
-                container.innerHTML = `<div class="error">No hourly data available for today.</div>`;
+                container.innerHTML = '<div class="error">Today\'s hourly data not available yet.</div>';
                 return;
             }
 
@@ -298,6 +315,12 @@
 
         function displayDailyForecast(daily) {
             const container = document.getElementById('dailyForecast');
+
+            if (!daily || !daily.time) {
+                container.innerHTML = '<div class="error">No daily forecast data available.</div>';
+                return;
+            }
+
             const days = [];
             const now = new Date();
 
@@ -360,6 +383,7 @@ hail'
         function showError(message) {
             const container = document.getElementById('currentWeather');
             container.innerHTML = `<div class="error">${message}</div>`;
+            console.error(message);
         }
     </script>
 </body>
