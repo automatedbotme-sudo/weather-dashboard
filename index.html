@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>🌤️ Weather Dashboard</title>
+    <link rel="icon" href="data:;base64,iVBORw0KGgo=">
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
         :root {
@@ -128,22 +129,53 @@
         let currentCoords = { latitude: 51.5074, longitude: -0.1278 };
         let currentCity = 'London';
 
-        document.addEventListener('DOMContentLoaded', () => {
-            getWeather();
-            document.getElementById('cityInput').addEventListener('keypress', (e) => {
-                if (e.key === 'Enter') getWeather();
+        // Safely get elements
+        function $(selector) {
+            const el = document.querySelector(selector);
+            if (!el) {
+                console.warn(`Element not found: ${selector}`);
+                return null;
+            }
+            return el;
+        }
+
+        // Wait for DOM to be ready
+        function ensureDOMReady() {
+            return new Promise((resolve) => {
+                if (document.readyState === 'loading') {
+                    document.addEventListener('DOMContentLoaded', resolve);
+                } else {
+                    resolve();
+                }
             });
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            console.log('DOM Ready, initializing dashboard...');
+            getWeather();
+            const inputEl = $('#cityInput');
+            if (inputEl) {
+                inputEl.addEventListener('keypress', (e) => {
+                    if (e.key === 'Enter') getWeather();
+                });
+            }
         });
 
         async function getWeather() {
-            const cityInput = document.getElementById('cityInput').value.trim();
+            const cityInput = $('#cityInput');
             if (!cityInput) {
+                console.error('City input element not found!');
+                return;
+            }
+
+            const inputVal = cityInput.value.trim();
+            if (!inputVal) {
                 showError('Please enter a city name or coordinates.');
                 return;
             }
 
             try {
-                const parsed = parseLocationInput(cityInput);
+                const parsed = parseLocationInput(inputVal);
 
                 if (parsed.coords) {
                     currentCoords = parsed.coords;
@@ -153,7 +185,7 @@
                     currentCity = parsed.city;
                 }
 
-                updateCurrentCityUI(currentCity);
+                updateCurrentCityUI();
                 await loadWeatherData();
             } catch (error) {
                 showError(`Error: ${error.message}`);
@@ -238,7 +270,6 @@
 
             const data = await response.json();
 
-            // Debug logging
             console.log('Current Weather:', data.current_weather);
             console.log('Hourly data length:', data.hourly ? data.hourly.time.length : 0);
             console.log('Daily data length:', data.daily ? data.daily.time.length : 0);
@@ -249,7 +280,12 @@
         }
 
         function displayCurrentWeather(weather) {
-            const container = document.getElementById('currentWeather');
+            const container = $('#currentWeather');
+            if (!container) {
+                console.error('Current weather container not found!');
+                return;
+            }
+
             const temp = (weather.temperature - 273.15).toFixed(1);
             const icon = getWeatherIcon(weather.weathercode);
             const description = getWeatherDescription(weather.weathercode);
@@ -279,7 +315,11 @@
         }
 
         function displayHourlyForecast(hourly) {
-            const container = document.getElementById('hourlyForecast');
+            const container = $('#hourlyForecast');
+            if (!container) {
+                console.error('Hourly forecast container not found!');
+                return;
+            }
 
             if (!hourly || !hourly.time) {
                 container.innerHTML = '<div class="error">No hourly forecast data available.</div>';
@@ -314,7 +354,11 @@
         }
 
         function displayDailyForecast(daily) {
-            const container = document.getElementById('dailyForecast');
+            const container = $('#dailyForecast');
+            if (!container) {
+                console.error('Daily forecast container not found!');
+                return;
+            }
 
             if (!daily || !daily.time) {
                 container.innerHTML = '<div class="error">No daily forecast data available.</div>';
@@ -366,7 +410,8 @@ ${Math.round(d.precip)}mm</span>` : ''}
                 45: 'Foggy', 51: 'Light drizzle', 53: 'Moderate drizzle', 55: 'Dense drizzle',
                 61: 'Light rain', 63: 'Moderate rain', 65: 'Heavy rain', 71: 'Light snow',
                 73: 'Moderate snow', 75: 'Heavy snow', 80: 'Light showers', 81: 'Moderate showers',
-                82: 'Heavy showers', 95: 'Thunderstorm', 96: 'Thunderstorm with hail', 99: 'Thunderstorm with hail'
+                82: 'Heavy showers', 95: 'Thunderstorm', 96: 'Thunderstorm with hail', 99: 'Thunderstorm with
+hail'
             };
             return descriptions[code] || 'Unknown';
         }
@@ -375,13 +420,20 @@ ${Math.round(d.precip)}mm</span>` : ''}
             return date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
         }
 
-        function updateCurrentCityUI(city) {
-            document.querySelector('.location').textContent = `📍 ${city}`;
+        function updateCurrentCityUI() {
+            const locationEl = $('#currentWeather');
+            if (locationEl) {
+                locationEl.querySelector('.location').textContent = `📍 ${currentCity}`;
+            }
         }
 
         function showError(message) {
-            const container = document.getElementById('currentWeather');
-            container.innerHTML = `<div class="error">${message}</div>`;
+            const container = $('#currentWeather');
+            if (container) {
+                container.innerHTML = `<div class="error">${message}</div>`;
+            } else {
+                console.error(message);
+            }
             console.error(message);
         }
     </script>
